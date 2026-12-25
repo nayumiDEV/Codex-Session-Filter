@@ -8,7 +8,7 @@ A local API proxy and multi-provider gateway for Codex and compatible clients. I
 
 ## Download
 
-**Hybrid 2.3.1** — default port **`6969`** — **`10`** concurrent requests by default.
+**Hybrid 2.3.2** — default port **`6969`** — **`10`** concurrent requests by default.
 
 | Platform | x64 | ARM64 |
 | --- | --- | --- |
@@ -141,14 +141,14 @@ Configuration lives in **`CodexSessionFilter-Hybrid.json`** beside the executabl
 | `--dashboard MODE`, `--dashboard-interval MS` | Terminal VT100 dashboard (`auto`, `off`) and refresh rate | `auto`, `500` |
 | `--startup-pause MODE` | Keep packaged Windows console open on error (`auto`, `always`, `off`) | `PROXY_STARTUP_PAUSE` (`auto`) |
 | `--debug`, `--no-debug` | Sanitized request/routing/stream logging to `debug.log` & GUI console | `DEBUG` (`false`) |
-| `--help`, `-h`, `--version` | Show CLI help or print `CodexSessionFilter Hybrid 2.3.1` | — |
+| `--help`, `-h`, `--version` | Show CLI help or print `CodexSessionFilter Hybrid 2.3.2` | — |
 
 ## Automatic Self-Update & 1-Click Restart
 
 On startup (and on demand via **Check Updates** in **Recovery & Logs** or the system tray), packaged binaries check [dist/version](https://github.com/nayumiDEV/Codex-Session-Filter/raw/refs/heads/main/dist/version) (with automatic CDN fallback). When a newer version is published:
 
-1. The matching `CodexSessionFilter-Hybrid-*` binary for your OS and CPU architecture is downloaded (with automatic fallback mirror retry) and validated via `--version` in a clean environment.
-2. On Windows, the validated binary is staged as `<exe>.update` and swapped into place cleanly on restart (removing leftover `.old` backups automatically). On Linux and macOS, it replaces in place or stages `<exe>.update` for atomic swap on restart.
+1. A non-modal popup notifies you of the new version and asks whether to download it (you can dismiss it with **Later** and reopen it anytime from the top-bar update button).
+2. Clicking **Download & Update** downloads the matching `CodexSessionFilter-Hybrid-*` binary with a live progress bar (and automatic mirror retry), validates it via `--version`, shuts down the running proxy cleanly, swaps the binary into place, launches the new version automatically, and deletes the old executable (retrying briefly in the background on Windows if the exiting process still holds a handle).
 3. In the desktop GUI, a **Restart to Apply** button appears in the top bar, in **Recovery & Logs** (**Restart & Apply Update**), and in the **System Tray** menu — clicking any of them cleanly shuts down the proxy (freeing port `6969`), applies the staged update, and launches the new version automatically.
 
 Set `CODEX_SESSION_FILTER_NO_UPDATE=1` to disable update checks.
