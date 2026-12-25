@@ -1,6 +1,6 @@
 # CodexSessionFilter
 
-A local API gateway and Web UI console for Codex and compatible clients. It folds completed conversation history, preserves native attachments, routes across multi-provider pools with automatic `429` / `402` failover, and compacts only when folding cannot resolve a history limit.
+A local API proxy and multi-provider gateway for Codex and compatible clients. It folds completed conversation history, keeps attachments in their native format, compacts only when folding cannot resolve a history limit, and runs local Codex session recovery automatically.
 
 ![Dashboard](dashboard.png)
 
@@ -8,7 +8,7 @@ A local API gateway and Web UI console for Codex and compatible clients. It fold
 
 ## Download
 
-**Hybrid 2.2.2** - default port **6969** - **10** concurrent requests - embedded **Web UI** at `http://localhost:6969/`.
+**Hybrid 2.3.1** — default port **`6969`** — **`10`** concurrent requests by default.
 
 | Platform | x64 | ARM64 |
 | --- | --- | --- |
@@ -18,107 +18,139 @@ A local API gateway and Web UI console for Codex and compatible clients. It fold
 
 macOS builds are ad-hoc signed, not notarized. Current version: [dist/version](dist/version).
 
-## Quick start
+## Quick Start
 
 Windows:
 
 ```powershell
-.\CodexSessionFilter-Hybrid-win-amd64.exe
+.\CodexSessionFilter-Hybrid-win-amd64.exe --base-url https://your-provider.example/v1
 ```
 
 Linux:
 
 ```bash
 chmod +x ./CodexSessionFilter-Hybrid-linux-amd64
-./CodexSessionFilter-Hybrid-linux-amd64
+./CodexSessionFilter-Hybrid-linux-amd64 --base-url https://your-provider.example/v1
 ```
 
 macOS (Apple Silicon):
 
 ```bash
 chmod +x ./CodexSessionFilter-Hybrid-macos-arm64
-./CodexSessionFilter-Hybrid-macos-arm64
+./CodexSessionFilter-Hybrid-macos-arm64 --base-url https://your-provider.example/v1
 ```
 
-- **Proxy endpoint:** point Codex or any OpenAI-compatible client at **`http://localhost:6969/v1`**.
-- **Web UI Console:** open **`http://localhost:6969/`** (opens automatically on interactive/packaged launch; use `--no-open` to suppress or `--no-web-ui` for headless proxy-only operation).
-- **First launch:** configure your upstream base URL, optional API keys, protocol translation, and statistics persistence either in the **Web UI Quick Setup Wizard** or directly in the terminal. Leave the proxy running; press **Ctrl+C** to stop it.
+Point your Codex or compatible client at **`http://localhost:6969/v1`**. Keep your API key in the client, or configure per-provider upstream keys and an optional local proxy key (`--upstream-api-key` / `--proxy-key`).
 
-## Web UI Console (Minimal & Advanced Modes)
+Use `--headless`, `--no-gui`, or `--cli` (or set `PROXY_GUI=off` / `CODEX_HEADLESS=1`) to run in terminal/CLI mode with the VT100 dashboard (`Ctrl+C` to stop). Non-interactive piped subprocesses and displayless Linux hosts automatically select headless mode. Set `CODEX_GITHUB_GATE=0` (or verify a public GitHub star) to control the first-run star gate.
 
-The zero-dependency, offline-capable Web Console runs on the same local port (`http://localhost:6969/`) alongside proxy traffic:
+## Desktop GUI & System Tray
 
-- **Minimal Mode (default):** clean overview KPIs, 1-click active provider & routing switcher in the top bar, preset provider chips (OpenAI, OpenRouter, Anthropic, Groq, DeepSeek, Azure OpenAI, Together AI, Ollama), and the 12 core gateway settings.
-- **Advanced Mode:** unlocks the full global routing policy matrix, 4-tab per-provider inspector (custom headers, per-provider translation/model maps, fold budgets, cooldowns, daily USD caps), all runtime flags with live CLI/ENV/JSON source badges, `--print-config` viewer, and redacted/full JSON profile import/export.
-- **Live SSE Analytics:** rolling `5m`, `1h`, and `24h` time-series charts, Min/Avg/P50/P95/P99 latency and TTFT, prompt cache hit rate & spend savings, hop-by-hop request/failover inspector, and 1-click CSV/JSON export.
+The standalone binary launches an **Obsidian Dark 5-view Console** with a collapsible left navigation rail, a 52px top global bar (live endpoint copy, **Route** selector, **Active** provider switcher, `Start` / `Stop` / `Restart` / `Setup` controls, and 1-click update restart), **Minimal / Advanced Mode** toggle, and a first-run setup dialog:
 
-## Multi-provider pool, failover & API keys
+- **Overview**: 4 KPI cards (`Throughput & RPM`, `Latency Avg / P95`, `Cache Hit & Savings`, `Failovers & Recovery`), `5m Live` / `1h Rolling` traffic and latency area chart, live **Upstream Provider Pool** table with 1-click `Use` and `Reset`, `Context Optimization & Compaction` breakdown, and `Session Recovery & Recent Routing Events` feed.
+- **Providers & Routing**: Minimal Mode for rapid pool management + Advanced Mode for deep per-provider tuning across `Connection & Auth`, `Models & Protocol`, `Context, Folding & Filter`, and `Resilience, Cooldowns & Budget`, 10 built-in presets (OpenAI, OpenRouter, Azure OpenAI, Anthropic OpenAI-Compat, Anthropic Messages API, Google Gemini API, Groq, DeepSeek, Together AI, Local Ollama/vLLM), `Probe All` / `Test Connection`, and `Reset Cooldowns`.
+- **Analytics**: `5m` / `1h` / `24h` time-window selector, provider filter, 8 latency & rate tiles (`Min`, `Avg`, `P50`, `P95`, `P99`, `Avg TTFT`, `Output tok/s`, `429 / 402 Retries`), 2x2 chart grid (`By Provider` / `By Model` breakdown and `402 Quota` outcome slice), searchable **Request & Failover Inspector**, JSON/CSV export, and **Reset Stats**.
+- **Configuration**: searchable runtime settings editor, **UI & Appearance** (`accent`, `density`, `fontScale`, `pollIntervalMs`, `sidebarCollapsed`, `defaultTab`, `showChartGrid`, `exposeProviderHeaders`), OS **Launch at Login**, tray behavior toggles, **Profiles & Backup** (`Export Redacted JSON`, `Export Full JSON`, `Import Profile JSON`, `Reset Defaults`), and **Effective Config JSON** (`--print-config`) viewer.
+- **Recovery & Logs**: **Scan Recovery Logs**, **Redetect Codex CLI**, **Run Cleanup**, **Check Updates**, and **Restart & Apply Update** toolbar, **Incident & Repair Ledger** with JSON inspector, and severity-filterable (`ALL`, `ROUTING`, `DEBUG`, `INFO`, `WARN`, `ERROR`) runtime and debug log console.
+- **System Tray**: Direct root-level **Switch Provider** list (`Auto (Routing Policy)` + configured providers), **Routing Mode** submenu, quick-jump to all 5 views, minimize/close-to-tray (`--minimize-to-tray`, `--close-to-tray`, `--start-minimized` / `--tray`), `Start` / `Stop` / `Restart` / `Quit`, and 1-click **Restart & Apply Update** when an update is staged.
 
-Configure multiple upstream providers in the Web UI or `CodexSessionFilter-Hybrid.json`:
+## Multi-Provider Pool, Keys & Routing
 
-- **Routing strategies:** `failover` (priority order), `round-robin`, `weighted` (smooth weighted round-robin), `least-latency` (EWMA), and `manual` pinning, with sticky session affinity so active Codex threads stay on the same healthy upstream.
-- **Automatic `429` & `402` failover:** per-provider `429` retry budgets run first; exhausted rate limits (`429`), quota/credit depletion (`402` / `insufficient_quota`), `5xx` errors, or transport timeouts automatically cool down the failing provider and fail over to the next healthy provider before headers are sent (`x-proxy-provider` and `x-proxy-failover-count` identify the winning route).
-- **Per-provider & Proxy API keys:** inject a global `--api-key` (`--upstream-api-key`) or distinct per-provider keys and custom auth headers (`Authorization`, `api-key`, `x-api-key`). Optionally set `--proxy-key` (`--proxy-api-key`) to require an access key from local clients; the proxy validates it in constant time and strips it before forwarding upstream.
+When `providers` are configured in `CodexSessionFilter-Hybrid.json` (or via **Providers & Routing**), the proxy acts as a resilient multi-provider gateway while keeping a synthesized default profile when empty:
 
-## Recovery
+- **Routing strategies**: `failover` (priority order), `round-robin`, `weighted` (smooth weighted round-robin), `least-latency` (EWMA latency), and `manual` (pins `activeProviderId` unless `manualFailover` is enabled).
+- **Pre-header failover & quota protection**: fails over before response headers are sent on HTTP `429` (honoring `Retry-After` / `Retry-After-Ms`), HTTP `402` and quota/billing errors (`insufficient_quota`, `billing_hard_limit_reached`, `credit_balance_too_low`, `payment_required`, `quota_exceeded`, `account_deactivated`), `5xx`, optional `401/403`, and transport/timeout errors.
+- **Per-provider & proxy API keys**: configure an upstream key per provider (or globally via `--api-key` / `--upstream-api-key`, `UPSTREAM_API_KEY`, or `apiKeyHeader` such as `authorization`, `x-api-key`, `x-goog-api-key`, or `api-key`) and optionally protect the local proxy listener with `--proxy-api-key` / `--proxy-key` (`PROXY_API_KEY`). Secrets are redacted in `--print-config`, logs, and redacted profile exports.
+- **Sticky sessions, circuit breakers & budgets**: `stickySessions` pin conversations to healthy providers for `stickyTtlMs` (default 30 minutes) and rebind cleanly on failover; per-provider `circuitBreakerThreshold`, `maxConcurrent`, and `dailyBudgetUsd` (with `costMultiplier`) route around degraded or over-budget upstreams automatically.
 
-The proxy starts a local watcher automatically. For an encrypted-output error it repairs the affected Codex chat in place first (byte-for-byte rollout and SQLite backups are written before any change), then falls back to a fresh recovery chat if repair is unsafe or not applicable. In-place repair needs only Node.js 20+ and Python 3.11+; the fresh recovery chat also needs an authenticated Codex CLI. If API compaction fails, it asks `codex app-server --stdio` to compact that thread and retries once. Proxy traffic works without any of these.
+## Local Codex Recovery
 
-Both the terminal dashboard and the Web UI **Recovery & Live Logs** tab report watcher health and incident ledgers:
+The proxy starts a pure-Python local watcher automatically:
 
-- `Codex recovery:` shows the watcher state (`watching all local chats - auto/semi`).
-- `Encrypted recovery:` counts detected encrypted function-output errors and how they were handled: `N found`, `N repaired` (chat fixed in place), `N new chat` (fresh recovery chat), `N waiting`, `N review`.
-- `History recovery:` counts folds, compactions, forced compactions and session rotations.
+- **In-place repair first**: monitors `logs_2.sqlite` for encrypted function-output decode failures, inspects `state_5.sqlite`, `thread_history_1.sqlite`, and the rollout JSONL read-only, writes byte-for-byte backups first, and repairs only the unusable replay part so the original chat can resume.
+- **Fresh-chat fallback**: if in-place repair is unsafe or not applicable, starts a fresh recovery chat in the original working directory with the same model and permissions (requires an authenticated Codex CLI).
+- **Forced app-server compaction**: if API compaction fails, invokes `codex app-server --stdio` (`thread/compact/start`) on the local thread ID and retries the request once.
+- **Watcher modes**: `watching all local chats - auto` indicates Codex CLI was discovered; `- semi` means monitoring and in-place repair are active while fresh-chat continuation waits for a CLI (restart as Administrator if needed).
 
-`watching all local chats - auto` means the CLI was found; `- semi` means it is still missing. Monitoring and in-place repair keep running in semi mode; only the fresh-chat continuation waits for a CLI, so `new chat` stays at 0 until one is available (restart as Administrator if needed).
+## Protocol Translation & Model Fallback
 
-## Protocol translation and model fallback
+Both features are opt-in and configurable via CLI flags, JSON settings, or per-provider overrides:
 
-- `--translate off|responses-to-chat|chat-to-responses|both` rewrites requests between `/v1/responses` and `/v1/chat/completions` (requests, JSON replies and streaming). `off` keeps every request on its original protocol. Individual providers can override or inherit the global setting.
-- `--model-override gpt-6.1-sol` forces one model for every request (globally or per provider).
-- `--model-map astra-6.3=gpt-6.1-sol,...` replaces requested model names before the request is sent.
-- `--model-fallback gpt-6.1-sol,gpt-6.1-mini` tries those models in order when the upstream rejects the requested/mapped model.
+- `--translate` rewrites requests, JSON replies, and SSE streams across OpenAI Responses (`/v1/responses`), Chat Completions (`/v1/chat/completions`), Anthropic Messages (`/v1/messages`), and Google Gemini (`/v1beta/models/{model}:generateContent` / `:streamGenerateContent?alt=sse`): `off`, `responses-to-chat`, `chat-to-responses`, `both`, `responses-to-anthropic`, `chat-to-anthropic`, `anthropic-to-responses`, `anthropic-to-chat`, `responses-to-google`, `chat-to-google`, `google-to-responses`, `google-to-chat`, `anthropic-to-google`, `google-to-anthropic`.
+- `--model-map astra-6.3=gpt-6.1-sol,...` maps requested model names before sending upstream.
+- `--model-fallback gpt-6.1-sol,gpt-6.1-mini` tries fallback models in order when the upstream rejects the requested/mapped model.
+- `--model-override gpt-6.1-sol` forces one model for every request (exposed in `/_codex_session_filter/health`).
 
-Mapped models are tried first, then the fallback list. Active runtime state is visible in the Web UI and at `http://localhost:6969/_codex_session_filter/health`.
+## Configuration, SQLite Storage & Migration
+
+Configuration lives in **`CodexSessionFilter-Hybrid.json`** beside the executable (or `--config PATH`; read-only installations fall back to per-user app data). All runtime state, caches, cumulative statistics, GitHub verification cache, and recovery records are stored in a companion WAL-mode SQLite database (**`CodexSessionFilter-Hybrid.sqlite`**) instead of rewriting JSON on every request. Priority: **CLI > environment > JSON settings > defaults**.
+
+- **Config-only JSON**: `CodexSessionFilter-Hybrid.json` stores only configuration (`version`, `settings`, `providers`, `routing`, `ui`, `baseUrl`, `saveStats`, and recovery paths).
+- **SQLite data store**: `CodexSessionFilter-Hybrid.sqlite` stores `state_sections` (`fold`, `compact`, `chatCompact`, `sessions`), atomic delta-merged `stats_counters`, `meta` (including GitHub star verification cache), and per-key `recovery_records` (keeping `status.json` as a fast sidecar).
+- **Legacy auto-migration**: existing unified `CodexSessionFilter-Hybrid.json` or legacy `CodexSessionFilter.json` entries (`github`, `stats`, `state`) are automatically imported into `CodexSessionFilter-Hybrid.sqlite` without modifying legacy files.
+- **Cumulative stats persistence**: enabled via `--save-stats` / `--persist-stats`, the `saveStats` JSON setting, or interactive prompt; survives proxy and GUI restarts (`--no-save-stats` disables persistence).
 
 ## Flags
 
-| Flag | Purpose |
-| --- | --- |
-| `--base-url URL` | Default upstream provider base URL. |
-| `--api-key KEY`, `--upstream-api-key KEY` | Global fallback upstream API key. |
-| `--proxy-api-key KEY`, `--proxy-key KEY` | Require a local access key from clients (`--no-proxy-key` disables). |
-| `--port 6969`, `-p 6969` | Local port for proxy (`/v1/*`) and Web UI (`/`). |
-| `--no-web-ui` | Disable the embedded Web UI console and control plane API. |
-| `--open` / `--no-open`, `--open-browser MODE` | Browser launch behavior on startup (`auto`, `always`, `off`). |
-| `--max-concurrent 10`, `--max-queue 32` | Request capacity. |
-| `--save-stats` / `--no-save-stats` | Persist cumulative statistics or not. |
-| `--no-recovery` | Disable the local watcher. |
-| `--rate-limit-retries 5`, `--rate-limit-delay 10000` | Retry HTTP 429; wait 10 s, then 20 s, 40 s, ... (Retry-After wins), 5 attempts by default. |
-| `--translate MODE` | Opt-in Responses/Chat translation: `off`, `responses-to-chat`, `chat-to-responses`, `both`. |
-| `--model-override NAME` | Force one upstream model for every request. |
-| `--model-map from=to` | Replace requested model names before the upstream call. |
-| `--model-fallback a,b` | Models to try in order after a model-not-found/unsupported error. |
-| `--compact-api responses` | Native compact trigger; `standalone` uses `/responses/compact`. |
-| `--compaction off` | Disable lossy compact fallback. |
-| `--fold-policy maximal` | Fold all understood completed groups; `windowed` with `--keep-turns`. |
-| `--session-recovery auto` | Session-error recovery; `off` disables it. |
-| `--session-retries 5` | Session rotation retries (0-100). |
-| `--upstream-retries 5`, `--transient-retries 5` | Retry budgets (0-100). |
-| `--session-rotate-after N` | Proactive rotation for a known request cap. |
-| `--filter-names trace-id,telemetry` | Remove metadata/header/query names. |
-| `--header "Name: Value"` | Add or replace an upstream header; repeatable. |
-| `--banner full` | `compact`, `off`, or `--banner-file PATH`. |
-| `--dashboard off` | Disable the terminal TUI dashboard; `--dashboard-interval MS` sets refresh. |
-| `--request-timeout 1800000` | Total deadline in ms, including retries and compact. |
-| `--config PATH` | Use another settings JSON; `--print-config` shows effective values (redacted). |
-| `--startup-pause auto` | Keep the packaged Windows window open on error; `always` or `off`. |
-| `--help` | List every flag and environment variable. |
+| Flag | Purpose | Env / Default |
+| --- | --- | --- |
+| `--base-url URL` | Upstream provider base URL | `UPSTREAM_BASE_URL` |
+| `--api-key KEY`, `--upstream-api-key KEY` | Upstream API key sent to provider | `UPSTREAM_API_KEY` |
+| `--proxy-api-key KEY`, `--proxy-key KEY` | Require bearer/key auth on local proxy (`--no-proxy-key` clears) | `PROXY_API_KEY` |
+| `--port N`, `-p N` | Local listening port | `PORT` (`6969`) |
+| `--github-username USER` | GitHub username for first-run star gate (`CODEX_GITHUB_GATE=0` skips) | `CODEX_GITHUB_USERNAME` |
+| `--config PATH` | Unified settings JSON path | beside executable |
+| `--save-config`, `--print-config` | Persist effective settings on start, or print redacted effective JSON and exit | — |
+| `--save-stats`, `--persist-stats` | Persist cumulative statistics (`--no-save-stats`, `--no-persist-stats` disable) | `CODEX_SAVE_STATS` |
+| `--stats-save-interval MS` | Statistics flush interval in ms | `PROXY_STATS_SAVE_INTERVAL_MS` (`1000`) |
+| `--translate MODE` | Protocol translation across Responses, Chat Completions, Anthropic Messages, and Google Gemini (`off`, `both`, `responses-to-chat`, `chat-to-responses`, `responses-to-anthropic`, `chat-to-anthropic`, `anthropic-to-responses`, `anthropic-to-chat`, `responses-to-google`, `chat-to-google`, `google-to-responses`, `google-to-chat`, `anthropic-to-google`, `google-to-anthropic`; `--no-translate` sets `off`) | `CODEX_TRANSLATE` (`ask`) |
+| `--model-map from=to` | Comma-separated model name replacements | `CODEX_MODEL_MAP` |
+| `--model-fallback a,b` | Fallback models tried in order on model-not-found errors | `CODEX_MODEL_FALLBACK` |
+| `--model-override NAME` | Force one upstream model for all requests | `CODEX_MODEL_OVERRIDE` |
+| `--fold-policy MODE`, `--keep-turns N` | `maximal` or `windowed` history folding; recent native turns to keep | `CODEX_FOLD_POLICY` (`maximal`), `KEEP_TURNS` (`100`) |
+| `--compaction MODE`, `--compact-api API` | `auto` / `off` compaction; `responses` or `standalone` (`/responses/compact`) | `CODEX_COMPACTION` (`auto`), `CODEX_COMPACT_API` (`responses`) |
+| `--compact-max-items N`, `--compact-max-calls N` | Bounds for compaction items (`8-96`) and calls (`1-64`) | `48`, `32` |
+| `--session-recovery MODE`, `--session-retries N` | Auto session alias rotation (`auto`/`off`) and retry budget (`0-100`) | `PROXY_SESSION_RECOVERY` (`auto`), `SESSION_RETRIES` (`5`) |
+| `--session-rotate-after N` | Proactive session rotation after `N` requests | `PROXY_SESSION_ROTATE_AFTER` (`0`) |
+| `--upstream-retries N`, `--transient-retries N` | Upstream and transient error retry budgets (`0-100`) | `5`, `5` |
+| `--rate-limit-retries N`, `--rate-limit-delay MS` | HTTP `429` retry budget (`0-100`) and initial backoff (`Retry-After` honored) | `5`, `10000` |
+| `--filter-names LIST`, `--filter-name NAME` | Metadata/header/query names to strip | `FILTER_NAMES` |
+| `--header "Name: Value"` | Add or replace an upstream header (repeatable) | `PROXY_HEADERS` |
+| `--max-concurrent N`, `--max-queue N` | Request concurrency and queue limit | `10`, `32` |
+| `--queue-timeout MS`, `--upload-timeout MS`, `--connect-timeout MS` | Queue, upload, and TCP connect timeouts | `120000`, `120000`, `30000` |
+| `--upstream-timeout MS`, `--header-timeout MS`, `--idle-timeout MS` | Upstream response, header, and SSE idle timeouts | `900000`, auto, auto |
+| `--request-timeout MS` | Total request deadline including retries and compaction | `PROXY_REQUEST_TIMEOUT_MS` (`1800000`) |
+| `--max-body-bytes N`, `--max-decoded-bytes N` | Wire and decompressed request body limits | `64 MiB`, `128 MiB` |
+| `--max-response-bytes N`, `--max-error-bytes N` | Buffered response and error payload limits | `64 MiB`, `1 MiB` |
+| `--max-sse-frame-bytes N`, `--max-buffered-bytes N` | Per-SSE event limit and retained buffer limit | `16 MiB`, `256 MiB` |
+| `--recovery`, `--no-recovery` | Enable or disable local Codex recovery watcher | `CODEX_RECOVERY_ENABLED` (`true`) |
+| `--codex PATH`, `--codex-home PATH` | Explicit Codex CLI binary and `CODEX_HOME` directory | `CODEX_RECOVERY_CODEX`, `CODEX_HOME` |
+| `--recovery-runtime PATH`, `--recovery-deployment PATH` | Override recovery runtime or deployment directory | `CODEX_RECOVERY_RUNTIME`, `CODEX_RECOVERY_DEPLOYMENT` |
+| `--state-max-bytes N`, `--state-cleanup-interval MS`, `--state-ttl MS` | Unified JSON cap, cache cleanup interval, and cache entry TTL | `128 MiB`, `60000`, `86400000` |
+| `--recovery-retention MS`, `--recovery-max-checkpoints N`, `--recovery-max-bytes N` | Recovery ledger retention and size limits | `30d`, `100`, `16 MiB` |
+| `--fold-max-entries N`, `--fold-max-bytes N` | Fold cache entry and byte caps | `64`, `32 MiB` |
+| `--compact-max-entries N`, `--compact-max-bytes N` | Compact cache entry and byte caps | `64`, `32 MiB` |
+| `--session-max-entries N`, `--session-max-bytes N` | Session alias cache entry and byte caps | `2048`, `2 MiB` |
+| `--compact-state`, `--fold-state`, `--chat-compact-state`, `--session-state` | Legacy state JSON paths imported once into unified JSON | — |
+| `--gui`, `--headless`, `--no-gui`, `--cli` | Select desktop GUI (`on`) or terminal/headless mode (`off`) | `PROXY_GUI` (`auto`) |
+| `--start-minimized`, `--tray` | Start desktop GUI hidden in the system tray | `PROXY_START_MINIMIZED` (`false`) |
+| `--minimize-to-tray`, `--no-minimize-to-tray` | Minimize window to system tray vs taskbar | `PROXY_MINIMIZE_TO_TRAY` (`true`) |
+| `--close-to-tray`, `--no-close-to-tray` | Hide to system tray on window close vs exit | `PROXY_CLOSE_TO_TRAY` (`true`) |
+| `--banner MODE`, `--banner-file PATH` | Terminal banner (`full`, `compact`, `off`) or custom banner file | `PROXY_BANNER` (`full`) |
+| `--dashboard MODE`, `--dashboard-interval MS` | Terminal VT100 dashboard (`auto`, `off`) and refresh rate | `auto`, `500` |
+| `--startup-pause MODE` | Keep packaged Windows console open on error (`auto`, `always`, `off`) | `PROXY_STARTUP_PAUSE` (`auto`) |
+| `--debug`, `--no-debug` | Sanitized request/routing/stream logging to `debug.log` & GUI console | `DEBUG` (`false`) |
+| `--help`, `-h`, `--version` | Show CLI help or print `CodexSessionFilter Hybrid 2.3.1` | — |
 
-Settings, provider pools, routing rules, UI preferences, and checkpoints persist in `CodexSessionFilter-Hybrid.json` beside the executable. Priority: **CLI > environment > JSON > defaults**. Keep that file private; checkpoints and provider profiles can contain history and keys.
+## Automatic Self-Update & 1-Click Restart
 
-## Updates
+On startup (and on demand via **Check Updates** in **Recovery & Logs** or the system tray), packaged binaries check [dist/version](https://github.com/nayumiDEV/Codex-Session-Filter/raw/refs/heads/main/dist/version) (with automatic CDN fallback). When a newer version is published:
 
-Each start reads [dist/version](https://raw.githubusercontent.com/nayumiDEV/Codex-Session-Filter/main/dist/version) (or check on demand from the Web UI). A newer version downloads the matching build from `dist/`, validates the version it prints, and installs it. On Windows the file is stored as `<exe>.update` and swapped in on the next launch. Set `CODEX_SESSION_FILTER_NO_UPDATE=1` to skip the check.
+1. The matching `CodexSessionFilter-Hybrid-*` binary for your OS and CPU architecture is downloaded (with automatic fallback mirror retry) and validated via `--version` in a clean environment.
+2. On Windows, the validated binary is staged as `<exe>.update` and swapped into place cleanly on restart (removing leftover `.old` backups automatically). On Linux and macOS, it replaces in place or stages `<exe>.update` for atomic swap on restart.
+3. In the desktop GUI, a **Restart to Apply** button appears in the top bar, in **Recovery & Logs** (**Restart & Apply Update**), and in the **System Tray** menu — clicking any of them cleanly shuts down the proxy (freeing port `6969`), applies the staged update, and launches the new version automatically.
+
+Set `CODEX_SESSION_FILTER_NO_UPDATE=1` to disable update checks.
 
 MIT (c) [Nayumi.DEV](https://nayumi.dev)
