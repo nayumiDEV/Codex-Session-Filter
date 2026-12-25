@@ -8,7 +8,7 @@ A local API proxy and multi-provider gateway for Codex and compatible clients. I
 
 ## Download
 
-**Hybrid 2.3.2** — default port **`6969`** — **`10`** concurrent requests by default.
+**Hybrid 2.3.3** — default port **`6969`** — **`10`** concurrent requests by default.
 
 | Platform | x64 | ARM64 |
 | --- | --- | --- |
@@ -46,12 +46,12 @@ Use `--headless`, `--no-gui`, or `--cli` (or set `PROXY_GUI=off` / `CODEX_HEADLE
 
 ## Desktop GUI & System Tray
 
-The standalone binary launches an **Obsidian Dark 5-view Console** with a collapsible left navigation rail, a 52px top global bar (live endpoint copy, **Route** selector, **Active** provider switcher, `Start` / `Stop` / `Restart` / `Setup` controls, and 1-click update restart), **Minimal / Advanced Mode** toggle, and a first-run setup dialog:
+The standalone binary launches an **Obsidian Dark 5-view Console** with a collapsible left navigation rail, a 52px top global bar (live endpoint copy, **Route** selector, **Active** provider switcher, `Start` / `Stop` / `Restart` / `Setup` controls, and 1-click update restart), **Minimal / Advanced Mode** toggle, and a first-provider onboarding dialog:
 
 - **Overview**: 4 KPI cards (`Throughput & RPM`, `Latency Avg / P95`, `Cache Hit & Savings`, `Failovers & Recovery`), `5m Live` / `1h Rolling` traffic and latency area chart, live **Upstream Provider Pool** table with 1-click `Use` and `Reset`, `Context Optimization & Compaction` breakdown, and `Session Recovery & Recent Routing Events` feed.
-- **Providers & Routing**: Minimal Mode for rapid pool management + Advanced Mode for deep per-provider tuning across `Connection & Auth`, `Models & Protocol`, `Context, Folding & Filter`, and `Resilience, Cooldowns & Budget`, 10 built-in presets (OpenAI, OpenRouter, Azure OpenAI, Anthropic OpenAI-Compat, Anthropic Messages API, Google Gemini API, Groq, DeepSeek, Together AI, Local Ollama/vLLM), `Probe All` / `Test Connection`, and `Reset Cooldowns`.
+- **Providers & Routing**: Minimal Mode for rapid pool management + Advanced Mode for deep per-provider tuning across `Connection & Auth`, `Models & Protocol` (including `Reasoning Effort Override` and `Protocol Translate`), `Context, Folding & Filter`, and `Resilience, Cooldowns & Budget` (including `Retry on Every Error`), 10 built-in presets (OpenAI, OpenRouter, Azure OpenAI, Anthropic OpenAI-Compat, Anthropic Messages API, Google Gemini API, Groq, DeepSeek, Together AI, Local Ollama/vLLM), `Probe All` / `Test Connection`, and `Reset Cooldowns`. At least one provider is always required and cannot be deleted.
 - **Analytics**: `5m` / `1h` / `24h` time-window selector, provider filter, 8 latency & rate tiles (`Min`, `Avg`, `P50`, `P95`, `P99`, `Avg TTFT`, `Output tok/s`, `429 / 402 Retries`), 2x2 chart grid (`By Provider` / `By Model` breakdown and `402 Quota` outcome slice), searchable **Request & Failover Inspector**, JSON/CSV export, and **Reset Stats**.
-- **Configuration**: searchable runtime settings editor, **UI & Appearance** (`accent`, `density`, `fontScale`, `pollIntervalMs`, `sidebarCollapsed`, `defaultTab`, `showChartGrid`, `exposeProviderHeaders`), OS **Launch at Login**, tray behavior toggles, **Profiles & Backup** (`Export Redacted JSON`, `Export Full JSON`, `Import Profile JSON`, `Reset Defaults`), and **Effective Config JSON** (`--print-config`) viewer.
+- **Configuration**: searchable global-only runtime settings editor (per-provider upstream, model, translation, reasoning effort, folding, and retry settings live in **Providers & Routing**), **UI & Appearance** (`accent`, `density`, `fontScale`, `pollIntervalMs`, `sidebarCollapsed`, `defaultTab`, `showChartGrid`, `exposeProviderHeaders`), OS **Launch at Login**, tray behavior toggles, **Profiles & Backup** (`Export Redacted JSON`, `Export Full JSON`, `Import Profile JSON`, `Reset Defaults`), and **Effective Config JSON** (`--print-config`) viewer.
 - **Recovery & Logs**: **Scan Recovery Logs**, **Redetect Codex CLI**, **Run Cleanup**, **Check Updates**, and **Restart & Apply Update** toolbar, **Incident & Repair Ledger** with JSON inspector, and severity-filterable (`ALL`, `ROUTING`, `DEBUG`, `INFO`, `WARN`, `ERROR`) runtime and debug log console.
 - **System Tray**: Direct root-level **Switch Provider** list (`Auto (Routing Policy)` + configured providers), **Routing Mode** submenu, quick-jump to all 5 views, minimize/close-to-tray (`--minimize-to-tray`, `--close-to-tray`, `--start-minimized` / `--tray`), `Start` / `Stop` / `Restart` / `Quit`, and 1-click **Restart & Apply Update** when an update is staged.
 
@@ -81,6 +81,7 @@ Both features are opt-in and configurable via CLI flags, JSON settings, or per-p
 - `--model-map astra-6.3=gpt-6.1-sol,...` maps requested model names before sending upstream.
 - `--model-fallback gpt-6.1-sol,gpt-6.1-mini` tries fallback models in order when the upstream rejects the requested/mapped model.
 - `--model-override gpt-6.1-sol` forces one model for every request (exposed in `/_codex_session_filter/health`).
+- Per-provider `reasoningEffortOverride` (`inherit`, `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `disabled`) overrides reasoning effort on Responses (`reasoning.effort`), Chat Completions (`reasoning_effort`), Google Gemini (`generationConfig.thinkingConfig.thinkingBudget`), and strips `thinking` on Anthropic when set to `none`/`disabled`.
 
 ## Configuration, SQLite Storage & Migration
 
@@ -115,6 +116,7 @@ Configuration lives in **`CodexSessionFilter-Hybrid.json`** beside the executabl
 | `--session-rotate-after N` | Proactive session rotation after `N` requests | `PROXY_SESSION_ROTATE_AFTER` (`0`) |
 | `--upstream-retries N`, `--transient-retries N` | Upstream and transient error retry budgets (`0-100`) | `5`, `5` |
 | `--rate-limit-retries N`, `--rate-limit-delay MS` | HTTP `429` retry budget (`0-100`) and initial backoff (`Retry-After` honored) | `5`, `10000` |
+| `--retry-on-every-error`, `--no-retry-on-every-error` | Retry every HTTP `4xx`/`5xx`, pre-header error, and transport failure up to configured retry budgets (per-provider override supported) | `RETRY_ON_EVERY_ERROR` (`false`) |
 | `--filter-names LIST`, `--filter-name NAME` | Metadata/header/query names to strip | `FILTER_NAMES` |
 | `--header "Name: Value"` | Add or replace an upstream header (repeatable) | `PROXY_HEADERS` |
 | `--max-concurrent N`, `--max-queue N` | Request concurrency and queue limit | `10`, `32` |
@@ -141,7 +143,7 @@ Configuration lives in **`CodexSessionFilter-Hybrid.json`** beside the executabl
 | `--dashboard MODE`, `--dashboard-interval MS` | Terminal VT100 dashboard (`auto`, `off`) and refresh rate | `auto`, `500` |
 | `--startup-pause MODE` | Keep packaged Windows console open on error (`auto`, `always`, `off`) | `PROXY_STARTUP_PAUSE` (`auto`) |
 | `--debug`, `--no-debug` | Sanitized request/routing/stream logging to `debug.log` & GUI console | `DEBUG` (`false`) |
-| `--help`, `-h`, `--version` | Show CLI help or print `CodexSessionFilter Hybrid 2.3.2` | — |
+| `--help`, `-h`, `--version` | Show CLI help or print `CodexSessionFilter Hybrid 2.3.3` | — |
 
 ## Automatic Self-Update & 1-Click Restart
 
