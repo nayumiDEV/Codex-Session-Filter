@@ -8,7 +8,7 @@ A local API proxy and multi-provider gateway for Codex and compatible clients. I
 
 ## Download
 
-**Hybrid 2.3.3** — default port **`6969`** — **`10`** concurrent requests by default.
+**Hybrid 2.3.4** — default port **`6969`** — **`10`** concurrent requests by default.
 
 | Platform | x64 | ARM64 |
 | --- | --- | --- |
@@ -143,7 +143,7 @@ Configuration lives in **`CodexSessionFilter-Hybrid.json`** beside the executabl
 | `--dashboard MODE`, `--dashboard-interval MS` | Terminal VT100 dashboard (`auto`, `off`) and refresh rate | `auto`, `500` |
 | `--startup-pause MODE` | Keep packaged Windows console open on error (`auto`, `always`, `off`) | `PROXY_STARTUP_PAUSE` (`auto`) |
 | `--debug`, `--no-debug` | Sanitized request/routing/stream logging to `debug.log` & GUI console | `DEBUG` (`false`) |
-| `--help`, `-h`, `--version` | Show CLI help or print `CodexSessionFilter Hybrid 2.3.3` | — |
+| `--help`, `-h`, `--version` | Show CLI help or print `CodexSessionFilter Hybrid 2.3.4` | — |
 
 ## Automatic Self-Update & 1-Click Restart
 
